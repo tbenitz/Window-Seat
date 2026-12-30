@@ -1,3 +1,4 @@
+import { maps, roadside } from './detail.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -39,7 +40,8 @@ export function drive(s, dt, keys) {
   }
   if (road && city) {
     let cross = 102 + Math.ceil((d + 5 - 102) / 252) * 252
-    if (light(s, cross) && cross - d > 6) goal = Math.min(goal, Math.sqrt(Math.max(0, (cross - d - 9.5) * 6.6)))
+    if (light(s, cross) && cross - d > 6)
+      goal = Math.min(goal, Math.sqrt(Math.max(0, (cross - d - 9.5) * 6.6)))
   }
   if (s.manual && s.kind === 'car') {
     let steer = (keys.has('d') ? 1 : 0) - (keys.has('a') ? 1 : 0)
@@ -49,7 +51,8 @@ export function drive(s, dt, keys) {
   let delta = goal - s.speed
   s.speed = Math.max(
     0,
-    s.speed + clamp(delta, -dt * (s.manual ? 7 : train ? 1.91 : 4), dt * (train ? 1.14 : s.manual ? 4 : 2.64)),
+    s.speed +
+      clamp(delta, -dt * (s.manual ? 7 : train ? 1.91 : 4), dt * (train ? 1.14 : s.manual ? 4 : 2.64)),
   )
 }
 export function transit(scene) {
@@ -106,7 +109,8 @@ export function transit(scene) {
   })
   model('streak', 42, (b) => {
     for (let q of [-1, 1])
-      for (let i = 0; i < 8; i++) b(q * 0.63, 0.063, i * 0.24, 0.48 - i * 0.04, 0.006, 0.162, 0xf62b28, 0, true)
+      for (let i = 0; i < 8; i++)
+        b(q * 0.63, 0.063, i * 0.24, 0.48 - i * 0.04, 0.006, 0.162, 0xf62b28, 0, true)
   })
   model('spray', 38, (b, r) => {
     for (let i = 0; i < 47; i++)
@@ -352,6 +356,9 @@ export function transit(scene) {
     strip('train', x, 0.024, 6.31, 0x303338)
   }
   strip('plane', 0, 38, 0.022, 0x636573)
+  road.map = maps.road
+  road.color.set(0xb9c7db)
+  let scenery
   const asphalt = road.color.clone()
   // Long reflected streaks break up on the wet pavement beneath passing lights.
   const sheen = new T.Mesh(
@@ -487,6 +494,8 @@ export function transit(scene) {
     s.passing = 0
     s.activeTraffic = 0
     if (!root.visible) return
+    scenery ??= roadside(root, bend)
+    scenery(s, city)
     for (let set of Object.values(batches)) for (let m of set) m.count = 0
     const sideView = ['seat', 'window'].includes(s.camera) && Math.abs(Math.sin(s.yaw)) < 0.27
     closeOnly = sideView && innerWidth / innerHeight < 2.2 && s.zoom < 76
@@ -603,7 +612,6 @@ export function transit(scene) {
               Math.PI * 0.5,
             )
         }
-        repeat(21, 441, (z) => put('walker', 8.5, z + Math.sin(d - z) * 4))
       }
       traffic(s, dt, city)
     }

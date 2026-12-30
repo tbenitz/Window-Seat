@@ -1,3 +1,4 @@
+import { maps } from './detail.js'
 import * as T from 'three'
 import { leaves } from './world-leaves.js'
 
@@ -9,7 +10,8 @@ function field() {
   for (let j = 0; j < 3; j++) {
     const n = [32, 128, 256][j],
       a = new Float32Array(n * n)
-    for (let i = 0; i < n * n; i++) a[i] = (state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 4294967296
+    for (let i = 0; i < n * n; i++)
+      a[i] = (state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 4294967296
     for (let y = 0; y < 256; y++)
       for (let x = 0; x < 256; x++) {
         const u = (x * n) / 256,
@@ -107,6 +109,20 @@ function shops() {
     rect(0, 0, 512, 256, panel)
     for (let j = 0; j < 4; j++) {
       const x = 12 + j * 125
+      if (i === 1 || i === 3) {
+        rect(x, 46, 103, 118, '#201e23')
+        rect(x + 5, 51, 93, 108, i === 1 ? '#354859' : '#9b7057')
+        for (let h = 0; h < 10; h++) rect(x + 6 + h * 9, 52, 4, 106, i === 1 ? '#485868' : '#815947')
+        if (j % 2 === 1) {
+          rect(x + 20, 63, 65, 72, '#261f21')
+          rect(x + 25, 68, 55, 62, '#e2cfaf')
+          g.fillStyle = i === 1 ? '#b67439' : '#ad4834'
+          g.beginPath()
+          g.arc(x + 53, 99, 21, 0, Math.PI * 2)
+          g.fill()
+        }
+        continue
+      }
       rect(x, 60, 103, 113, '#332527')
       for (let k = 0; k < 4; k++) {
         for (let a = 0; a < 10; a++)
@@ -187,6 +203,9 @@ export function createSurfaces() {
     shopsMap = shops()
   const uniforms = {
     wsNoise: { value: noise },
+    wsGround: { value: maps.ground },
+    wsCliff: { value: maps.cliff },
+    wsDepth: { value: 1 },
     wsTime: { value: 0 },
     wsSun: { value: 1 },
     wsWind: { value: 0 },
@@ -209,7 +228,7 @@ export function createSurfaces() {
         )
       shader.fragmentShader =
         header +
-        'uniform vec3 wsTint; uniform sampler2D wsNoise;\n' +
+        'uniform vec3 wsTint; uniform sampler2D wsNoise,wsGround,wsCliff; uniform float wsDepth;\n' +
         shader.fragmentShader.replace('#include <opaque_fragment>', code + '\n#include <opaque_fragment>')
     }
     m.customProgramCacheKey = () => code
@@ -226,6 +245,9 @@ export function createSurfaces() {
    vec3 slope=normalize(cross(dFdx(wpos),dFdy(wpos)));
    float sunward=clamp(dot(slope,vec3(.7,.5,-.3)),0.,1.);
    float cliff=smoothstep(.16,.65,1.-abs(slope.y));
+   vec3 soil=texture2D(wsGround,p/5.8).rgb*vec3(2.3,2.6,4.);
+   vec3 stone=texture2D(wsCliff,p/10.5).rgb*vec3(2.64,3.6,5.);
+   outgoingLight*=clamp(mix(soil,stone,cliff),vec3(.32),vec3(1.92));
    float stripe=smoothstep(.5,.9,mountain.y*.58+fields.x*.42);
    float fleck=.52+.46*grit.g+.30*grit.b+.25*fields.b;
    outgoingLight*=fleck*(.64+fields.r*.42+fields.g*.32)*(.54+.72*mountain.x+.24*mountain.y);
@@ -282,21 +304,79 @@ export function createSurfaces() {
    outgoingLight=mix(outgoingLight,vec3(.68,.78,.82)*(.1+.75*wsSun),smoothstep(.64,.91,wsSnow)*.90);
  `,
   )
+  // Unit room in pane coordinates. The nearest positive intersection
+  // selects one of five room surfaces. Furniture sits at a shallower depth.
+  const pane = `
+   vec3 normalWS=normalize(cross(dFdx(wpos),dFdy(wpos)));
+   vec3 viewWS=normalize(wpos-cameraPosition);
+   vec3 rightWS=normalize(cross(vec3(0,1,0),normalWS)+vec3(.00001,0,0));
+   float facing=abs(dot(viewWS,normalWS));
+   vec2 slopeWS=vec2(dot(viewWS,rightWS),viewWS.y)/max(.08,facing);
+   vec3 mirrorWS=reflect(viewWS,normalWS);
+   float glareWS=.055+.41*pow(1.-min(1.,facing),3.);
+   float nearWS=1.-smoothstep(60.,155.,distance(cameraPosition,wpos));
+  `
   const wall = decorate(
     lam(),
     `
    vec2 cell=floor(wtex);
    vec2 f=fract(wtex);
-   vec3 r=texture2D(wsNoise,(cell+.5)/256.).rgb;
+   vec3 r=textureLod(wsNoise,(mod(cell*vec2(43.,71.),256.)+.5)/256.,0.).rgb;
    float win=step(.1,f.x)*step(.18,f.y)*step(f.x,.92)*step(f.y,.86);
-   float slat=step(.06,abs(f.x-.5))*step(.02,abs(f.y-.63));
+   ${pane}
+   float slat=smoothstep(.012,.023,abs(f.x-.5))*smoothstep(.009,.016,abs(f.y-.63));
    float lit=step(.70-.28*(1.-wsSun),r.y);
    vec3 warm=mix(vec3(1.,.54,.23),vec3(.57,.82,.96),smoothstep(.48,.56,r.x));
    vec3 tint=vec3(.065,.12,.16)*(.09+wsSun)*(.6+.66*r.z+.65*f.y);
    tint+=.13*wsTint*wsSun*clamp(wpos.y*.014,0.,1.);
    vec3 glass=mix(tint,warm*(.15+.71*r.z)*(.12+.94*(1.-wsSun)),lit);
+   if(win>.5&&nearWS>.0&&wsDepth>.001){
+     vec2 pt=(f-vec2(.1,.18))/vec2(.82,.68);
+     vec2 dir=slopeWS*wsDepth*vec2(1.,.91);
+     vec2 reach=abs(step(vec2(0.),dir)-pt)/max(abs(dir),vec2(.0001));
+     float depthRoom=.93+.48*r.g;
+     float hit=min(depthRoom,min(reach.x,reach.y));
+     vec2 back=pt+hit*dir;
+     vec2 frame=abs(back-vec2(.49,.56));
+     float light=.74;
+     if(hit==depthRoom){
+       if(frame.x<.235&&frame.y<.146)light=frame.x<.21&&frame.y<.122?.42:.135;
+     }else if(reach.x<reach.y){
+       light=.37+.18*back.y+.17*hit;
+       if(r.b>.58&&hit>.55&&back.y<.78)light*=.34;
+     }else light=dir.y>0.?.76+.23*hit:.21+.11*step(.49,fract(back.x*8.));
+     vec2 desk=pt+dir*.43;
+     float lampX=abs(desk.x-(r.b>.5?.22:.78));
+     if(hit>.43){
+       if(r.z<.33){
+         // Office desk, monitor, and chair
+         if(desk.y<.32&&abs(desk.x-.51)<.39) light=.11;
+         if(abs(desk.x-.46)<.024&&desk.y<.47)light=.08;
+         if(abs(desk.x-.46)<.165&&abs(desk.y-.485)<.096)light=.18+.66*lit;
+         if(abs(desk.x-.72)<.11&&desk.y<.39)light=.065;
+       }else if(r.z<.72){
+         // Sofa with a standing lamp
+         if(desk.y<.26&&abs(desk.x-.5)<.42)light=.095+.12*desk.y;
+         if(desk.y<.34&&abs(desk.x-.52)<.32)light=.14;
+         if(lampX<.009&&desk.y<.52)light=.07;
+         if(lampX<.08-.28*(desk.y-.47)&&abs(desk.y-.53)<.064)light=.68+1.92*lit;
+       }else{
+         if(desk.x>.57&&desk.x<.92&&desk.y<.82)
+           light=.085+.23*step(.23,fract(desk.y*6.))*fract(desk.x*17.);
+         float bulb=length(desk-vec2(.35,.72));
+         if(abs(desk.x-.35)<.005&&desk.y>.72)light=.09;
+         light+=lit*(1.7*smoothstep(.07,.08,.145-bulb)+.44*exp(-bulb*7.));
+       }
+     }
+     light*=.76+.24*smoothstep(.0,.19,min(pt.x,1.-pt.x));
+     float blind=step(pt.y,.97-.58*smoothstep(.64,1.,r.r));
+     light=mix(.24+.12*step(.4,fract(pt.y*25.)),light,blind);
+     vec3 room=glass*light+warm*lit*.065*max(0.,1.-length(desk-vec2(.5,.75)));
+     vec3 skyGlass=wsTint*(.035+.7*wsSun)*smoothstep(-.35,.46,mirrorWS.y);
+     glass=mix(glass,mix(room,skyGlass,glareWS),nearWS);
+   }
    outgoingLight*=.70+.3*step(.035,f.y);
-   outgoingLight=mix(outgoingLight,glass*(.56+.44*slat),win);
+   outgoingLight=mix(outgoingLight,glass*(.19+.81*slat),win);
  `,
   )
   const solid = decorate(lam(), `outgoingLight*=1.-.19*wsWet;`)
@@ -373,7 +453,29 @@ export function createSurfaces() {
     new T.MeshBasicMaterial({ map: shopsMap, side: T.DoubleSide }),
     `
     vec3 r=texture2D(wsNoise,wtex*vec2(7.,.67)+vec2(.0,wsTime*.012)).rgb;
+    ${pane}
+    vec2 tiles=vec2(2.,3.);
+    vec2 st=fract(wtex*tiles);
+    vec2 dir=slopeWS*vec2(.48,.89)*wsDepth;
+    vec2 rayEnd=abs(step(vec2(0.),dir)-st)/max(abs(dir),vec2(.0001));
+    float tRoom=min(1.,min(rayEnd.x,rayEnd.y));
+    vec2 deep=st+dir*tRoom;
+    vec3 shop=texture2D(map,(floor(wtex*tiles)+clamp(deep,.012,.988))/tiles).rgb;
+    vec2 storeID=floor(wtex*tiles);
+    if(tRoom<1.){
+      shop=vec3(.175,.098,.053)*(.33+.59*tRoom);
+      if(rayEnd.x<rayEnd.y&&deep.y<.75&&deep.y>.28){
+        shop*=.34+.56*step(.065,fract(deep.y*9.))*fract(tRoom*21.);
+      }
+      if(rayEnd.y<rayEnd.x&&dir.y>0.)shop+=vec3(.86,.63,.37)*step(.93,fract(tRoom*3.))*step(.2,deep.x)*step(deep.x,.8);
+    }
+    vec2 counter=st+dir*.36;
+    if(tRoom>.36&&counter.y<.26&&abs(counter.x-.44)<.33)shop=vec3(.074,.032,.014)*(.62+step(.24,counter.y));
+    if(storeID.x>.5)shop*=storeID.y>1.5?vec3(.35,.65,1.3):vec3(.94,.45,.31);
+    outgoingLight=mix(outgoingLight,shop,nearWS*min(1.,wsDepth*5.));
     outgoingLight*=.8+.34*(1.-wsSun);
+    outgoingLight=mix(outgoingLight,wsTint*(.067+.35*wsSun),glareWS);
+    outgoingLight*=.13+.87*smoothstep(.009,.024,abs(fract(st.x*3.+.5)-.5));
     outgoingLight+=wsTint*(.018+.22*wsSun)*r.x+vec3(.023,.034,.058)*wsWet*(.35+.67*r.g);
  `,
   )
@@ -429,6 +531,7 @@ export function createSurfaces() {
       uniforms.wsFlash.value = s.flash
       uniforms.wsWet.value = s.wet
       uniforms.wsRain.value = s.rain
+      uniforms.wsDepth.value = s.interiorDepth ?? 1
       uniforms.wsSnow.value = Math.max(s.snow, s.season === 'winter' ? 0.91 : 0)
       if (scene.fog) uniforms.wsTint.value.copy(scene.fog.color)
     },

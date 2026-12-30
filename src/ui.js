@@ -169,6 +169,7 @@ const climateFields = [
   'trails',
   'dropSpeed',
   'refraction',
+  'interiorDepth',
   'reflection',
   'condensation',
   'tint',
@@ -487,6 +488,7 @@ export function interfaceUI(api) {
         range('condensation', 'Condensation') +
         btn('wipe', wipeMode ? 'Done drawing' : 'Wipe or draw on glass', wipeMode ? 'wide active' : 'wide') +
         range('reflection', 'Reflection') +
+        range('interiorDepth', 'Building window depth') +
         range('refraction', 'Refraction') +
         range('dirt', 'Dust & marks') +
         range('tint', 'Tint') +
@@ -580,7 +582,9 @@ export function interfaceUI(api) {
             btn('shuffle', 'Shuffle', random ? 'active' : ''),
             btn('repeat', 'Repeat', repeat ? 'active' : ''),
           ]) +
-          queue.map((file, i) => btn('track:' + i, esc(file.name), i === at ? 'item active' : 'item')).join('')
+          queue
+            .map((file, i) => btn('track:' + i, esc(file.name), i === at ? 'item active' : 'item'))
+            .join('')
     }
     if (tab === 9) {
       name = 'Camera'
@@ -609,6 +613,7 @@ export function interfaceUI(api) {
         range('glare', 'Glare') +
         range('bloom', 'Bloom') +
         range('reflection', 'Reflection') +
+        range('interiorDepth', 'Building window depth') +
         grid([btn('full', 'Fullscreen', '', 'full'), btn('hide', 'Hide controls', '', 'hide')]) +
         check('gamepad', 'Gamepad') +
         para('Gamepad sticks look and lean. A pauses, B changes camera.') +
@@ -806,7 +811,12 @@ export function interfaceUI(api) {
     } else if (a === 'save')
       favorite(
         'saves',
-        regions[s.region] + ' · ' + vehicles[s.kind][s.model] + ' · ' + (s.distance / 1000).toFixed(1) + ' km',
+        regions[s.region] +
+          ' · ' +
+          vehicles[s.kind][s.model] +
+          ' · ' +
+          (s.distance / 1000).toFixed(1) +
+          ' km',
         api.snap(),
       )
     else if (a === 'favorite')
@@ -1048,7 +1058,15 @@ export function interfaceUI(api) {
     if (!hidden && panel.hidden && now - lastMove > 5500 && !s.paused && !drag) doc.classList.add('hide')
     soundIsOn = active && !s.mute
     const tag =
-      s.kind + s.model + s.region + s.weather + Math.floor(s.hour * 60) + s.paused + s.phase + soundIsOn + s.low
+      s.kind +
+      s.model +
+      s.region +
+      s.weather +
+      Math.floor(s.hour * 60) +
+      s.paused +
+      s.phase +
+      soundIsOn +
+      s.low
     if (tag !== headKey) {
       $('utilities').innerHTML =
         press('sound', soundIsOn ? 'sound' : 'silent', soundIsOn ? 'Mute sound' : 'Enable sound') +

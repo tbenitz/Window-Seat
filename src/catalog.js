@@ -184,6 +184,7 @@ export const initial = {
   tray: true,
   recline: 0,
   wipers: 'auto',
+  interiorDepth: 1,
   reflection: 0.52,
   tint: 0.03,
   dirt: 0.1,

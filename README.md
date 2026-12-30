@@ -1,12 +1,20 @@
 # Window Seat
 
-![The Mountain Express in the Colorado Rockies](screenshots/01-Rockies.jpg)
+![The Mountain Express in the Colorado Rockies](screenshots/Rain-Train.jpg)
 
 Start beside the right window of the Mountain Express at 5:27 PM. Watch the river, changing light and passing trains. Drag to look around. A click, tap or keypress enables the vehicle and weather sounds.
 
 **[Download the self-contained offline HTML](https://github.com/tbenitz/Window-Seat/raw/refs/heads/main/Window-Seat-Offline.html)** · [Rendered screenshots](screenshots/README.md) · [Test results](TESTING.md)
 
 Open the downloaded file in Chrome. For GitHub Pages, the root index loads the bundled renderer, styles and emblem using relative paths. Both editions work without accounts, keys, a server process or a runtime installation.
+
+## Rain and window depth
+
+Try **Neon City Taxi** at night or **Double-Decker City Tour** by day. Look out the side and turn slightly toward the front. In **Rain & glass**, move **Building window depth** from zero to full to compare the flat façade with the layered interiors. Nearby rooms use ray intersections with walls, ceilings and floors, plus furniture at a separate depth. These rooms are simulated inside the window shader. Distant façades fade to simpler shading.
+
+[Neon taxi](screenshots/Neon-Parallax.jpg) · [Daytime bus](screenshots/City-Bus.jpg) · [Forest railway](screenshots/Forest-Railway.jpg)
+
+The train, plane, bus and car cabins retain their original geometry. Wood grain, fabric and leather surface detail, imported props on selected trays, and contact shading add detail up close. Performance mode reduces the roadside draw distance and skips the secondary spray and contact shading. Balanced and higher settings include them.
 
 ## Three rides to try
 

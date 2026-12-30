@@ -143,7 +143,10 @@ function film(windshield = false) {
             rad2 = xx * xx + yy * yy
           if (yy <= 0 || rad2 < 0.003 || rad2 > 0.195) continue
           const theta = Math.atan2(yy, xx)
-          if (theta < Math.min(sweep.from, sweep.to) - 0.009 || theta > Math.max(sweep.from, sweep.to) + 0.009)
+          if (
+            theta < Math.min(sweep.from, sweep.to) - 0.009 ||
+            theta > Math.max(sweep.from, sweep.to) + 0.009
+          )
             continue
           if (rnd() < 0.66) p.r = 0
           else {
@@ -431,6 +434,10 @@ void main(){
       float mist=climate.x*(1.-innerWipe);
       if(windscreen?frontWet:hasWater){
         water=windscreen?texture2D(frontMap,atlas):texture2D(filmMap,atlas);
+        if(side&&design.w>0.){
+          vec4 spray=texture2D(filmMap,atlas*2.73+vec2(.427,.151));
+          water+=spray*(1.-water.a)*.47;
+        }
         // The normal field is stored in tangent space with premultiplied
         // falloff. Transform back to image space for the selected pane.
         vec2 n=water.xy*2.-water.a;
@@ -453,7 +460,7 @@ void main(){
         vec2 edge=min(q,1.-q);
         float fade=smoothstep(.0,.046,min(edge.x,edge.y));
         reflection=textureLod(probeMap,q,.65).rgb;
-        reflection+=textureLod(probeMap,q+vec2(.004,-.005),1.55).rgb*layer;
+        reflection+=textureLod(probeMap,q+vec2(dot(unit,vec3(.0,.0,1.)),unit.y)*(.008+.013*fresnel)+vec2(.001,-.002),1.15).rgb*layer;
         reflection*=fade;
       }
       float night=1.-daylight.x;
@@ -463,7 +470,7 @@ void main(){
       seen*=vec3(.97,1.,.99)*(1.-glass.z*.66);
       seen+=climate.y*dirt*(.095+.38*daylight.x);
       float dark=1.-smoothstep(.03,.38,luma(seen));
-      float reflectance=(.027+.135*night+.046*dark+.34*fresnel)*glass.y*2.;
+      float reflectance=min(.78,(.052+.143*night+.068*dark+.39*fresnel)*glass.y*2.);
       col=seen*(1.-reflectance*.44)+reflection*reflectance;
       col+=reflection*(.056*glass.y*climate.z*dark);
       if(masks>.001){
@@ -475,16 +482,29 @@ void main(){
         float skyBand=smoothstep(.33,.89,-n.y+.13*n.x);
         float catchLight=1.-smoothstep(.045,.25,length(n-vec2(-.25,.56)));
         vec3 sampleSky=imageAt(uv+vec2(0.,.15),3.45);
+        vec3 underside=imageAt(uv-delta*n*(.038+.062*water.z),1.2);
         vec3 bright=max(sampleSky,wide);
+        col=mix(col,underside,.26*(1.-rim));
         vec3 dayColor=vec3(.74,.82,.94)*daylight.x;
         vec3 glimmer=bright*.55+dayColor*.47+vec3(.032,.031,.032)+vec3(.51,.57,.69)*flash;
-        float sparkle=skyBand*.69+catchLight*.85;
+        float sparkle=skyBand*.71+catchLight*1.32;
         vec3 bead=col*(1.-rim*.74-.15)+sparkle*glimmer;
         bead+=vec3(.16,.078,.022)*climate.z*catchLight*glass.y;
         bead+=reflection*.19*rim*glass.y;
         col=mix(col,bead,masks*(.87+.13*water.z));
       }
       col=mix(col,vec3(.005,.006,.007)+vec3(.028,.03,.032)*wipe.z*daylight.x,wipe.y);
+    }else if(design.w>0.&&surface<2.6){
+      // Contact darkening on trim and seats using the existing scene depth.
+      vec2 px=1./vec2(textureSize(depthMap,0));
+      float shade=0.;
+      for(int j=0;j<4;j++){
+        vec2 axis=j==0?vec2(1.,.32):j==1?vec2(-.32,1.):j==2?vec2(-1.,-.32):vec2(.32,-1.);
+        vec2 off=axis*px*clamp(4.2/surface,2.,12.);
+        float deltaZ=surface-size.z/(1.-texture2D(depthMap,uv+off).r*(1.-size.z/size.w));
+        shade+=smoothstep(.004,.024,deltaZ)*(1.-smoothstep(.05,.17,deltaZ));
+      }
+      col*=1.-.092*shade;
     }
   }
   // Wide glare and compact highlights use the scene mip chain. No previous
@@ -730,7 +750,8 @@ export function createGlass(renderer) {
       if (phase >= 1 || (prev < 0.5 && phase >= 0.5)) s.wiperPass = (s.wiperPass || 0) + 1
       if (phase >= 1) {
         phase = 0
-        delay = s.wipers === 'intermittent' ? 2.25 : s.wipers === 'auto' ? Math.max(0, 1.85 - s.rain * 5) : 0.04
+        delay =
+          s.wipers === 'intermittent' ? 2.25 : s.wipers === 'auto' ? Math.max(0, 1.85 - s.rain * 5) : 0.04
       }
       sweepWeight = Math.min(1, sweepWeight + dt * 5)
     } else sweepWeight = Math.max(0, sweepWeight - dt * (0.25 + 1.38 * s.rain))
@@ -823,7 +844,12 @@ export function createGlass(renderer) {
     props.daylight.set(day, s.rain, s.flash, elapsed)
     props.glass.set(s.refraction * 1.92, s.reflection, tint, s.light)
     props.climate.set(humid, s.dirt, s.light, s.snow)
-    props.design.set(s.open ? (s.seat === 'left' ? -1 : 1) : 0, s.rain, plane ? 1.39 : car ? 0.92 : 0.655, 0)
+    props.design.set(
+      s.open ? (s.seat === 'left' ? -1 : 1) : 0,
+      s.rain,
+      plane ? 1.39 : car ? 0.92 : 0.655,
+      quality,
+    )
     props.lens.set(s.exposure, s.glare, s.bloom, s.focus)
     uniforms.layer.value = plane ? 0.32 : car ? 0.17 : 0.093
     renderer.setClearColor(clear, clearAlpha)

@@ -1,3 +1,4 @@
+import { maps as finish, models } from './detail.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { finishMaps } from './cabin-finish.js'
@@ -148,11 +149,11 @@ export function createCabin(scene, state) {
     mats.push(a)
     return a
   }
-  const oak = mat(old ? 0x874226 : express ? 0x824021 : camper ? 0xc08c59 : 0x69412e, maps.wood, 48, 0.26)
+  const oak = mat(old ? 0xfac098 : express ? 0xffc99e : camper ? 0xffe9cc : 0xd2ab90, finish.wood, 48, 0.26)
   const linen = mat(old ? 0x855636 : air ? 0x939cb4 : 0x957454, maps.wool, 6, 0.29, { side: T.DoubleSide })
   const paper = mat(0xe9dbc3, maps.wool, 10, 0.18),
     cream = mat(0xe2d8c7, null, 32, 0.25)
-  const grain = mat(old ? 0x622f20 : express ? 0x49291c : 0x34211d, maps.wood, 32, 0.16)
+  const grain = mat(old ? 0xcf977c : express ? 0xb08372 : 0x895f55, finish.wood, 32, 0.16)
   const skin = mat(liveries[k][m], null, 65, 0.016),
     stripe = mat(old || express ? 0xd69f50 : air ? 0x144366 : 0xb3c4ca, null, 44, 0.08)
   const trim = mat(old || express || lounge || sleeper ? 0xd3984f : 0xaeb6b9, null, 92, 0.29)
@@ -182,8 +183,18 @@ export function createCabin(scene, state) {
     17,
     0.27,
   )
+  for (const m of [oak, grain, linen, upholstery]) {
+    m.normalMap =
+      m === oak || m === grain ? finish.grain : m === upholstery && car ? finish.hide : finish.fabric
+    m.normalScale.setScalar(m === oak || m === grain ? 1.6 : 0.37)
+  }
   const inner = old || sleeper || lounge || express ? grain : car ? black : cream
   const lining = old || sleeper || lounge || express ? oak : car ? upholstery : mat(0xb9c0be, null, 32, 0.21)
+  for (const m of new Set([cream, black, lining])) {
+    if (m.normalMap) continue
+    m.normalMap = finish.hide
+    m.normalScale.setScalar(m === black ? 0.24 : 0.085)
+  }
   const carpet = mat(air ? 0x34364a : 0x342c2a, maps.wool, 8, 0.19)
   const LED = lit(0xffd492),
     white = lit(0xfff7dd),
@@ -594,7 +605,8 @@ export function createCabin(scene, state) {
           let bx = driver && bus ? -w + 0.576 : a * sx
           let count = jet ? 3 : air && m === 3 ? 2 : 1
           let wide = jet ? 0.419 : air && m === 3 ? 0.406 : bus ? 0.506 : car ? 0.559 : lounge ? 0.69 : 0.591
-          for (let q = 0; q < count; q++) seat(bx - a * q * (wide + 0.053), y, z, wide, near && q === 0, driver)
+          for (let q = 0; q < count; q++)
+            seat(bx - a * q * (wide + 0.053), y, z, wide, near && q === 0, driver)
         }
         if (urban) {
           tube(root, steel, a * 0.487, y + h * 0.5, z + 0.4, 0.018, h)
@@ -802,7 +814,8 @@ export function createCabin(scene, state) {
     tube(whe, black, side * 0.118, 0, 0, R * 0.61, 0.014, 'x', 28)
     tube(whe, trim, side * 0.13, 0, 0, R * 0.22, 0.014, 'x')
     const hub = group(side * 0.126, 0, 0, whe, true)
-    for (let i = 0; i < 5; i++) box(hub, bright, 0, 0, 0, 0.009, R * 0.068, R * 1.397).rotation.x = (i * pi) / 5
+    for (let i = 0; i < 5; i++)
+      box(hub, bright, 0, 0, 0, 0.009, R * 0.068, R * 1.397).rotation.x = (i * pi) / 5
     updates.push((s) => (hub.rotation.x = -s.distance / R))
   }
   const interior = group(0, 0, 0, root, true)
@@ -1516,7 +1529,8 @@ export function createCabin(scene, state) {
       p.visible =
         (driver ||
           seed <
-            s.passengers * (air && s.phase === 'Boarding' ? Math.min(1, 0.035 + s.flightClock * 0.101) : 1)) &&
+            s.passengers *
+              (air && s.phase === 'Boarding' ? Math.min(1, 0.035 + s.flightClock * 0.101) : 1)) &&
         dx * dx + dz * dz > 0.251
       if (!p.visible) continue
       head.rotation.y = driver
@@ -1528,6 +1542,18 @@ export function createCabin(scene, state) {
       p.rotation.z = (standing ? 0.023 : 0.008) * Math.sin(s.t * 1.44 + seed) + 0.012 * s.flash
     }
     for (const fn of updates) fn(s)
+  }
+  if (train || bus || air) {
+    const plant = (lounge || sleeper || old || camper) && !air
+    const prop = models[plant ? 'pot' : 'bin'].clone()
+    prop.scale.multiplyScalar(plant ? 0.245 : air ? 0.135 : 0.184)
+    prop.rotation.y = plant ? 0.73 : -0.47
+    prop.position.set(
+      -Math.min(tableWidth * 0.5, plant ? 0.101 : 0.237),
+      plant || air ? 0.002 : 0.055,
+      air ? tableDepth * 0.22 : plant ? 0.307 : 0.208,
+    )
+    table.add(prop)
   }
   update(state, 0)
   return {

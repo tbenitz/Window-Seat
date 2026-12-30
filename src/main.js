@@ -1,3 +1,4 @@
+import { ready } from './detail.js'
 import * as T from 'three'
 import { createWorld, bend } from './world.js'
 import { createCabin } from './cabin.js'
@@ -588,6 +589,7 @@ function tick(now) {
   }
 }
 async function boot() {
+  await ready
   try {
     await openDB()
   } catch {
