@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+ <meta name="theme-color" content="#151d1d">
+ <title>Window Seat · The Endless Journey</title>
+ <link rel="stylesheet" href="assets/window.css">
+ <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+</head>
+<body>
+ <canvas id="view" aria-label="Moving passenger view. Drag to look around. Scroll to lean in."></canvas>
+ <div id="transition"></div>
+ <main id="hud">
+  <header>
+   <button id="brand" aria-label="Open journeys"><img src="assets/mark.svg" alt="">WINDOW SEAT</button>
+   <div id="utilities" class="glass"></div>
+  </header>
+  <footer>
+   <button id="route" aria-label="Open journey planner"><span id="overline"></span><strong id="place"></strong><span id="line"></span></button>
+   <div id="transport"></div>
+  </footer>
+ </main>
+ <aside hidden id="panel" aria-label="Journey controls">
+  <div class="row panelHead"><span class="panelTitle"><img src="assets/mark.svg" alt="">Window Seat</span><button id="close" title="Close controls (Esc)"></button></div>
+  <nav id="tabs"></nav><section id="body"></section>
+ </aside>
+ <output id="toast" role="status"></output><output id="stats" hidden></output>
+ <div id="error" hidden>Window Seat needs WebGL 2. Turn on graphics acceleration in Chrome, then reopen this page.</div>
+ <script src="assets/journey.js"></script>
+</body>
+</html>
